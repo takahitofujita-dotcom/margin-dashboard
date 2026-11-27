@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>信用需給ダッシュボード</title>
+<style>
+  :root{
+    --bg:#0b1424; --card:#12203a; --line:#2a3a55; --grid:#22314a;
+    --text:#eef2f8; --sub:#9aa8bd; --muted:#6f7f96;
+    --cyan:#5fd0ee; --red:#ff6b8a; --amber:#ffc56b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic UI",system-ui,sans-serif;
+    font-feature-settings:"tnum"}
+  .wrap{max-width:1100px;margin:0 auto;padding:28px 18px 40px}
+  .eyebrow{color:var(--amber);font-weight:700;font-size:18px;margin:0}
+  h1{font-size:clamp(28px,5vw,44px);margin:2px 0 4px;letter-spacing:.02em}
+  .lead{color:var(--sub);margin:0 0 18px;font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+  .hero{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center;margin-bottom:14px}
+  .hero .asof{color:var(--sub);font-size:14px}
+  .hero .big{font-size:clamp(48px,10vw,84px);font-weight:800;line-height:1.05;color:var(--red)}
+  .hero .big.pos{color:var(--cyan)}
+  .hero .diff{font-size:20px;font-weight:700;margin-bottom:8px}
+  .badge{display:inline-block;color:var(--amber);font-weight:800;font-size:22px;margin-right:12px}
+  .zone{display:inline-block;margin-top:8px;padding:3px 10px;border:1px solid var(--line);
+    border-radius:999px;font-size:13px;color:var(--sub)}
+  .toolbar{display:flex;gap:6px;justify-content:flex-end;margin:6px 0 10px}
+  .toolbar button{background:transparent;color:var(--sub);border:1px solid var(--line);
+    border-radius:8px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+  .toolbar button[aria-pressed="true"]{background:var(--line);color:var(--text)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .panel h2{font-size:20px;margin:0 0 6px}
+  .panel .val{font-size:34px;font-weight:800;margin:0}
+  .panel .chg{color:var(--sub);font-size:14px;margin:4px 0 10px}
+  .panel .chg.cyan{color:var(--cyan);font-weight:700}
+  .panel .note{color:var(--amber);font-weight:700;font-size:14px;margin-top:6px;min-height:1.2em}
+  .chartbox{position:relative;height:220px}
+  .summary{margin-top:14px;font-size:20px;font-weight:800;color:var(--amber)}
+  details{margin-top:14px}
+  summary{cursor:pointer;color:var(--sub);font-size:14px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--grid);text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--sub);font-weight:600}
+  footer{color:var(--muted);font-size:12px;margin-top:16px;line-height:1.7}
+  .err{color:var(--red)}
+  @media (max-width:760px){.hero,.grid{grid-template-columns:1fr}.chartbox{height:200px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">東証・名証2市場</p>
+  <h1>信用需給ダッシュボード</h1>
+  <p class="lead">一般信用＋制度信用 ｜ 週次データ ｜ 毎週自動更新</p>
+
+  <section class="card hero" id="hero">
+    <div>
+      <div class="asof" id="asof">読み込み中…</div>
+      <div class="big" id="plBig">—</div>
+    </div>
+    <div>
+      <div class="diff" id="plDiff"></div>
+      <div id="badges"></div>
+      <div class="zone" id="zone"></div>
+    </div>
+  </section>
+
+  <div class="toolbar" role="group" aria-label="表示期間">
+    <button data-y="1">1年</button>
+    <button data-y="2" aria-pressed="true">2年</button>
+    <button data-y="5">5年</button>
+    <button data-y="0">全期間</button>
+  </div>
+
+  <div class="grid">
+    <section class="card panel">
+      <h2>信用評価損益率</h2>
+      <p class="val" id="plVal">—</p>
+      <p class="chg" id="plChg"></p>
+      <div class="chartbox"><canvas id="cPl" aria-label="信用評価損益率の推移"></canvas></div>
+      <div class="note" id="plNote"></div>
+    </section>
+    <section class="card panel">
+      <h2>信用買い残</h2>
+      <p class="val" id="buyVal">—</p>
+      <p class="chg cyan" id="buyChg"></p>
+      <div class="chartbox"><canvas id="cBuy" aria-label="信用買い残の推移"></canvas></div>
+      <div class="note" id="buyNote"></div>
+    </section>
+    <section class="card panel">
+      <h2>信用倍率</h2>
+      <p class="val" id="ratioVal">—</p>
+      <p class="chg" id="ratioChg"></p>
+      <div class="chartbox"><canvas id="cRatio" aria-label="信用倍率の推移"></canvas></div>
+      <div class="note" id="ratioNote"></div>
+    </section>
+    <section class="card panel">
+      <h2>日経平均 週間騰落</h2>
+      <p class="val" id="nkVal">—</p>
+      <p class="chg" id="nkChg"></p>
+      <div class="chartbox"><canvas id="cNk" aria-label="日経平均の週間騰落"></canvas></div>
+      <div class="note" style="color:var(--sub);font-weight:400">直近8週・終値ベース</div>
+    </section>
+  </div>
+
+  <section class="card summary" id="summary"></section>
+
+  <details>
+    <summary>直近12週のデータを表で見る</summary>
+    <table id="tbl"></table>
+  </details>
+
+  <footer id="foot"></footer>
+</div>
+
+<script src="assets/chart.umd.min.js"></script>
+<script>
+const C = {cyan:'#5fd0ee', red:'#ff6b8a', amber:'#ffc56b', grid:'#22314a', sub:'#9aa8bd', text:'#eef2f8'};
+Chart.defaults.color = C.sub;
+Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+Chart.defaults.font.size = 12;
+
+const $ = id => document.getElementById(id);
+const fmt = (v, d=0) => v.toLocaleString('ja-JP', {minimumFractionDigits:d, maximumFractionDigits:d});
+const sign = (v, d=2) => (v > 0 ? '+' : v < 0 ? '-' : '±') + fmt(Math.abs(v), d);
+const oku = v => { const c = Math.round(v); const t = Math.floor(c / 10000), r = c % 10000;
+  return (t ? `${t}兆` : '') + (r ? `${fmt(r)}億` : '') + '円'; };
+const md = s => s.slice(5).replace('-', '/').replace(/^0/, '');
+const ym = s => s.slice(2, 4) + '/' + s.slice(5, 7);
+
+let D, charts = [];
+
+const lastPointPlugin = {  // 最新値に点＋ラベル
+  id:'lastLabel',
+  afterDatasetsDraw(chart, _, opts){
+    if (!opts || !opts.text) return;
+    const meta = chart.getDatasetMeta(0); const pts = meta.data; if (!pts.length) return;
+    const p = pts[pts.length - 1]; const ctx = chart.ctx;
+    ctx.save();
+    ctx.fillStyle = opts.color; ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#12203a'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.font = '700 12px ' + Chart.defaults.font.family; ctx.textAlign = 'right';
+    ctx.fillStyle = opts.color;
+    const y = Math.min(Math.max(p.y + (opts.below ? 18 : -10), 12), chart.chartArea.bottom - 4);
+    ctx.fillText(opts.text, p.x - 8, y);
+    ctx.restore();
+  }
+};
+const barLabelPlugin = {
+  id:'barLabel',
+  afterDatasetsDraw(chart){
+    const ctx = chart.ctx, ds = chart.data.datasets[0];
+    chart.getDatasetMeta(0).data.forEach((bar, i) => {
+      const v = ds.data[i]; ctx.save();
+      ctx.font = '700 11px ' + Chart.defaults.font.family; ctx.textAlign = 'center';
+      ctx.fillStyle = C.text;
+      ctx.fillText(sign(v, 0), bar.x, v >= 0 ? bar.y - 5 : bar.y + 13);
+      ctx.restore();
+    });
+  }
+};
+
+function baseOpts(yFmt, extra={}){
+  return {
+    responsive:true, maintainAspectRatio:false, animation:false,
+    interaction:{mode:'index', intersect:false},
+    plugins:{legend:{display:false},
+      tooltip:{backgroundColor:'#0b1424', borderColor:'#2a3a55', borderWidth:1,
+        filter: it => it.datasetIndex === 0,
+        callbacks:{title: it => it[0].label, label: it => ' ' + yFmt(it.parsed.y)}}},
+    scales:{
+      x:{grid:{display:false}, ticks:{maxRotation:0, autoSkip:true, maxTicksLimit:6,
+          callback(v){ return ym(this.getLabelForValue(v)); }}},
+      y:{grid:{color:C.grid}, border:{display:false}, ticks:{callback:yFmt, maxTicksLimit:6}}
+    }, ...extra
+  };
+}
+
+function lineChart(el, labels, data, color, yFmt, last, refLines=[]){
+  const ds = [{data, borderColor:color, borderWidth:2, pointRadius:0, pointHitRadius:8, tension:0, spanGaps:true}];
+  refLines.forEach(r => ds.push({data: labels.map(() => r.v), borderColor:r.c, borderWidth:1,
+    borderDash:[5,4], pointRadius:0, pointHitRadius:0}));
+  const o = baseOpts(yFmt); o.plugins.lastLabel = last;
+  return new Chart(el, {type:'line', data:{labels, datasets:ds}, options:o, plugins:[lastPointPlugin]});
+}
+
+function render(years){
+  charts.forEach(c => c.destroy()); charts = [];
+  let s = D.series;
+  if (years) { const cut = new Date(D.series.at(-1).d); cut.setFullYear(cut.getFullYear() - years);
+    const iso = cut.toISOString().slice(0,10); s = s.filter(r => r.d >= iso); }
+  const labels = s.map(r => r.d);
+
+  const pl = s.map(r => r.pl), lastPl = D.pl;
+  charts.push(lineChart($('cPl'), labels, pl, C.cyan, v => v + '%',
+    {text:`${md(D.as_of)}  ${fmt(lastPl.value,2)}%`, color: lastPl.value < 0 ? C.red : C.cyan, below:true},
+    [{v:-20, c:C.red}, {v:0, c:'#3a4a66'}]));
+
+  charts.push(lineChart($('cBuy'), labels, s.map(r => r.buy == null ? null : r.buy/10000), C.cyan,
+    v => (+v).toFixed(1) + '兆', {text:`${(D.buy.value/10000).toFixed(2)}兆円`, color:C.cyan, below:true}));
+
+  charts.push(lineChart($('cRatio'), labels, s.map(r => r.ratio), C.cyan, v => v + '倍',
+    {text:`${md(D.balance_as_of)}  ${D.ratio.value}倍`, color:C.amber}));
+
+  if (D.nikkei.length){
+    const nk = D.nikkei;
+    charts.push(new Chart($('cNk'), {type:'bar',
+      data:{labels: nk.map(r => md(r.date)), datasets:[{data: nk.map(r => r.chg),
+        backgroundColor: nk.map(r => r.chg >= 0 ? C.cyan : C.red), borderRadius:4, borderSkipped:false,
+        maxBarThickness:42}]},
+      options:{...baseOpts(v => fmt(v)), interaction:{mode:'nearest', intersect:true},
+        layout:{padding:{top:16, left:8, right:12}},
+        plugins:{legend:{display:false}, tooltip:{callbacks:{label: it => {
+          const r = nk[it.dataIndex]; return ` ${sign(r.chg,0)}円（${sign(r.pct)}%） 終値 ${fmt(r.close,0)}円`; }}}},
+        scales:{x:{grid:{display:false}, ticks:{maxRotation:0, autoSkip:true, font:{size:11}}}, y:{grid:{color:C.grid}, border:{display:false},
+          ticks:{callback: v => (v>0?'+':'') + fmt(v), maxTicksLimit:5}, grace:'15%'}}},
+      plugins:[barLabelPlugin]}));
+  }
+}
+
+function fill(){
+  const p = D.pl, b = D.buy, r = D.ratio;
+  const wd = '日月火水木金土'[new Date(D.as_of).getDay()];
+  $('asof').textContent = `${D.as_of.replaceAll('-','/')}（${wd}）時点`;
+  $('plBig').textContent = fmt(p.value,2) + '%';
+  $('plBig').classList.toggle('pos', p.value >= 0);
+  $('plDiff').textContent = `前週から ${fmt(Math.abs(p.diff),2)}ポイント${p.diff < 0 ? '悪化' : p.diff > 0 ? '改善' : '横ばい'}`;
+  $('badges').innerHTML = p.badges.map(t => `<span class="badge">${t}</span>`).join('');
+  $('zone').textContent = '水準：' + p.zone;
+
+  $('plVal').textContent = fmt(p.value,2) + '%';
+  $('plVal').style.color = p.value < 0 ? C.red : C.cyan;
+  $('plChg').textContent = `前週 ${fmt(p.prev,2)}% → ${fmt(p.value,2)}%`;
+  $('plNote').textContent = p.notes.join('／');
+
+  $('buyVal').textContent = oku(b.value);
+  $('buyChg').textContent = `前週比 ${b.diff < 0 ? '-' : '+'}${fmt(Math.abs(Math.round(b.diff)))}億円（${sign(b.pct)}%）`;
+  $('buyNote').textContent = `${b.note}　（1年高値 ${md(b.peak.d)} ${(b.peak.v/10000).toFixed(2)}兆円）`;
+
+  $('ratioVal').textContent = r.value != null ? fmt(r.value,2) + '倍' : '—';
+  $('ratioChg').textContent = r.prev != null ? `前週 ${fmt(r.prev,2)}倍 → ${fmt(r.value,2)}倍` : '';
+  $('ratioNote').textContent = r.note;
+
+  const nk = D.nikkei.at(-1);
+  if (nk){
+    $('nkVal').textContent = sign(nk.chg,0) + '円';
+    $('nkVal').style.color = nk.chg < 0 ? C.red : C.cyan;
+    $('nkChg').textContent = `${sign(nk.pct)}% ｜ ${md(nk.date)}終値 ${fmt(nk.close,0)}円`;
+  } else { $('nkVal').textContent = '取得失敗'; }
+
+  $('summary').textContent = D.summary;
+
+  const rows = D.series.slice(-12).reverse();
+  $('tbl').innerHTML = '<tr><th>申込日</th><th>評価損益率</th><th>買い残</th><th>売り残</th><th>信用倍率</th><th>日経平均</th></tr>' +
+    rows.map(x => `<tr><td>${x.d.replaceAll('-','/')}</td><td>${x.pl ?? '—'}%</td><td>${x.buy ? (x.buy/10000).toFixed(2)+'兆' : '—'}</td>` +
+      `<td>${x.sell ? fmt(x.sell)+'億' : '—'}</td><td>${x.ratio ?? '—'}</td><td>${x.nk ? fmt(x.nk,0) : '—'}</td></tr>`).join('');
+
+  $('foot').innerHTML = `集計期間：${D.series[0].d.replaceAll('-','/')}〜${D.series.at(-1).d.replaceAll('-','/')}（${D.series.length}週）｜ 最終更新 ${D.generated_at}<br>` +
+    `出典：${D.source}<br>※評価損益率はJPXが直接公表する数値ではありません。個人の参考用で、投資判断はご自身の責任で。`;
+}
+
+document.querySelectorAll('.toolbar button').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelectorAll('.toolbar button').forEach(b => b.setAttribute('aria-pressed', b === btn));
+  render(+btn.dataset.y);
+}));
+
+fetch('data/dashboard.json', {cache:'no-store'}).then(r => r.json()).then(j => { D = j; fill(); render(2); })
+  .catch(e => { $('asof').innerHTML = `<span class="err">データを読み込めませんでした：${e}</span>`; });
+</script>
+</body>
+</html>
